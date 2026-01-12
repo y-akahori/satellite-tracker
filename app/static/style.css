@@ -1,0 +1,23 @@
+/* 地図を背景全体に敷く */
+#map { 
+    height: 100vh; 
+    width: 100%; 
+    position: fixed; 
+    top: 0; 
+    left: 0; 
+    z-index: 0; 
+}
+
+/* 数字用フォント (等幅で見やすく) */
+.font-monospace { 
+    font-family: 'SF Mono', SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace; 
+}
+
+/* パネル以外の場所をクリックしても地図が反応するようにする */
+.pointer-events-none {
+    pointer-events: none;
+}
+.pointer-events-none .card {
+    pointer-events: auto; /* カード部分だけクリック有効 */
+    background: rgba(255, 255, 255, 0.95); /* ほぼ不透明な白 */
+}

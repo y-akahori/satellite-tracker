@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+skyfield
+requests
+pytest
+httpx
