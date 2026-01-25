@@ -8,50 +8,47 @@ from contextlib import asynccontextmanager
 # TLEデータのキャッシュ
 TLE_DATA = {}
 
-# 【重要】通信エラー時のための非常用データ (ISS)
-FALLBACK_TLE_ISS = [
-    "ISS (ZARYA)",
-    "1 25544U 98067A   23343.50488647  .00013959  00000+0  25332-3 0  9990",
-    "2 25544  51.6416 325.2931 0005527 186.9942 278.4735 15.49575979428512"
-]
-
-STATIONS_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=tle"
+STATIONS_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=tle"
 
 def load_tles():
-    print("Trying to fetch TLE data...")
+    print("Trying to fetch ALL active TLE data from CelesTrak...")
     ts = load.timescale()
 
     try:
-        # ブラウザのふりをするヘッダー
         headers = { "User-Agent": "Mozilla/5.0" }
-        response = requests.get(STATIONS_URL, headers=headers, timeout=5)
+        # データ量が多いのでタイムアウトを少し長めに設定 (10秒)
+        response = requests.get(STATIONS_URL, headers=headers, timeout=10)
         response.raise_for_status()
         
         lines = response.text.strip().splitlines()
         i = 0
+        count = 0
+        
+        # 取得した全データを解析してメモリに格納
         while i < len(lines):
             if i + 2 >= len(lines): break
             name = lines[i].strip()
-            # Skyfieldで計算用オブジェクトを作成
-            satellite = EarthSatellite(lines[i+1], lines[i+2], name, ts)
-            TLE_DATA[name.upper()] = satellite
+            line1 = lines[i+1].strip()
+            line2 = lines[i+2].strip()
+            
+            try:
+                # Skyfieldで計算用オブジェクトを作成
+                satellite = EarthSatellite(line1, line2, name, ts)
+                TLE_DATA[name.upper()] = satellite
+                count += 1
+            except Exception as e:
+                # 特定の衛星で計算エラーが出ても無視して次へ
+                pass
+                
             i += 3
-        # 最新版のメッセージはこれです
-        print(f"Network Load Success: {len(TLE_DATA)} satellites.")
+            
+        print(f"Network Load Success: {count} satellites loaded.")
 
     except Exception as e:
-        # 通信失敗時（ブロック中など）はバックアップデータを使用
-        print(f"!! Network Blocked ({e}). Using FALLBACK TLE. !!")
-        
-        name = FALLBACK_TLE_ISS[0]
-        line1 = FALLBACK_TLE_ISS[1]
-        line2 = FALLBACK_TLE_ISS[2]
-        
-        satellite = EarthSatellite(line1, line2, name, ts)
-        TLE_DATA[name.upper()] = satellite
-        print(f"Force Loaded: {name}")
+        print(f"!! Network Error !! Failed to load TLE data: {e}")
+        print("Please check your internet connection and restart.")
 
-# 新しい起動管理の仕組み (Lifespan)
+# 起動時にデータを読み込む
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     load_tles()
@@ -76,7 +73,8 @@ def get_satellite(sat_name: str):
             return TLE_DATA[key]
             
     # 見つからない場合
-    print(f"DEBUG: '{sat_name}' not found. Loaded: {list(TLE_DATA.keys())}")
+    # データ量が多いのでリスト表示はせず、エラーのみ返す
+    print(f"DEBUG: '{sat_name}' not found in loaded data.")
     raise HTTPException(status_code=404, detail="Satellite not found")
 
 @app.get("/api/position/{sat_name}")
@@ -104,11 +102,11 @@ def get_orbit(sat_name: str):
     start_time = now.utc_datetime()
     
     coordinates = []
-    # 92分(約1周分)の軌道を計算
-    duration_minutes = 92
+    
+    duration_minutes = 1440 
     
     times = ts.utc(start_time.year, start_time.month, start_time.day, start_time.hour, 
-                   range(start_time.minute, start_time.minute + duration_minutes, 2))
+                   range(start_time.minute, start_time.minute + duration_minutes, 5))
     
     geocentrics = satellite.at(times)
     subpoints = geocentrics.subpoint()

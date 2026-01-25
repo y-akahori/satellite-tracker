@@ -16,13 +16,13 @@ createApp({
         onMounted(() => {
             map = L.map('map', { zoomControl: false }).setView([35.0, 135.0], 3);
             
-            // 【変更】地図タイルを標準的な明るいもの（OpenStreetMap）に戻しました
+            // 地図タイル
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 attribution: '&copy; OpenStreetMap contributors',
                 maxZoom: 19
             }).addTo(map);
 
-            // 衛星アイコン（赤丸）
+            // 衛星アイコン
             const icon = L.divIcon({
                 className: 'custom-icon',
                 html: '<div style="background:red; width:14px; height:14px; border-radius:50%; border:2px solid white; box-shadow:0 0 5px black;"></div>',
